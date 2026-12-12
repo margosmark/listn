@@ -32,17 +32,23 @@ import shutil
 import subprocess
 from dataclasses import dataclass
 
-from listn.meetings import meeting_label
+from listn.meetings import is_browser, meeting_label
 
 
 @dataclass(frozen=True)
 class Hit:
-    """One classified meeting occurrence source. No window titles on it."""
+    """One classified meeting occurrence source. No window titles on it.
+
+    ``weak`` marks browser microphone use detected without a title hint
+    (the Wayland-safe opt-in). A weak hit may be offered but never
+    auto-starts a recording.
+    """
 
     identity: str
     label: str
     source: str          # "pipewire" | "x11"
     app_name: str
+    weak: bool = False
 
     @property
     def meeting_id(self) -> str:
@@ -139,12 +145,18 @@ def x11_window_titles(runner=subprocess.run, env=None) -> dict[str, list[str]]:
     return titles
 
 
-def detect(payload, titles: dict[str, list[str]] | None = None) -> list[Hit]:
+def detect(payload, titles: dict[str, list[str]] | None = None, *,
+           browser_mic_use: bool = False) -> list[Hit]:
     """Classify mic-capturing apps with the shared ``listn.meetings`` rules.
 
     Reuses the macOS rules verbatim: dedicated meeting apps match on
     identity alone (they only capture the mic during a call), browsers and
     Slack only when a title hint says meeting/huddle.
+
+    ``browser_mic_use`` is the opt-in Wayland fallback: a browser that is
+    capturing the microphone is offered as a **weak** "Browser meeting"
+    hit even when no title source exists. It is never used to auto-start;
+    the user still clicks Record. Titles are still never read.
     """
     titles = titles or {}
     hits: list[Hit] = []
@@ -155,15 +167,21 @@ def detect(payload, titles: dict[str, list[str]] | None = None) -> list[Hit]:
             hints.extend(titles.get(identity, []))
         label = None
         matched = None
+        weak = False
         for identity in evidence["identities"]:
             label = meeting_label(identity, evidence["app_name"], hints)
             if label:
                 matched = identity
                 break
+        if label is None and browser_mic_use:
+            for identity in evidence["identities"]:
+                if is_browser(identity):
+                    label, matched, weak = "Browser meeting", identity, True
+                    break
         if not label or matched is None:
             continue
         hit = Hit(identity=matched, label=label, source="pipewire",
-                  app_name=evidence["app_name"])
+                  app_name=evidence["app_name"], weak=weak)
         if hit.meeting_id in seen:
             continue
         seen.add(hit.meeting_id)
@@ -188,22 +206,27 @@ def read_pw_dump(runner=subprocess.run, timeout: float = 5.0):
         return None
 
 
-_last_collect = (0.0, [])
+_last_collect = (0.0, [], False)
 
 
-def collect_hits(min_interval: float = 2.0, clock=None) -> list[Hit]:
+def collect_hits(min_interval: float = 2.0, clock=None, *,
+                 browser_mic_use: bool = False) -> list[Hit]:
     """Default tray source: PipeWire + X11, throttled, never raises.
 
     Unavailable sources yield an empty list — detection degrades to "no
-    meeting seen", never to a guess.
+    meeting seen", never to a guess. The cache is keyed by the opt-in flag
+    too, so turning browser microphone offers on takes effect on the next
+    poll instead of after the throttle window.
     """
     import time
     global _last_collect
     now = (clock or time.monotonic)()
-    if now - _last_collect[0] < min_interval:
-        return list(_last_collect[1])
+    last_at, last_hits, last_flag = _last_collect
+    if now - last_at < min_interval and last_flag == browser_mic_use:
+        return list(last_hits)
     payload = read_pw_dump()
     hits = detect(payload if payload is not None else [],
-                  titles=x11_window_titles())
-    _last_collect = (now, hits)
+                  titles=x11_window_titles(),
+                  browser_mic_use=browser_mic_use)
+    _last_collect = (now, hits, browser_mic_use)
     return list(hits)

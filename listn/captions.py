@@ -161,6 +161,28 @@ class EventStreamClient:
                     return
 
 
+def apply_window_hints(root) -> None:
+    """KDE/X11 hints for a caption overlay that must not steal focus.
+
+    Tk on Wayland runs through XWayland, so these are X11 window hints: a
+    borderless-looking helper (`utility`), always on top, slightly
+    translucent, with passive focus so mapping it does not pull the keyboard
+    away from the meeting. A compositor may refuse any of them; the window
+    still shows, and a real Wayland layer-shell surface is out of scope
+    without a Qt helper.
+    """
+    for option, value in (("-topmost", True), ("-type", "utility"),
+                          ("-alpha", 0.94)):
+        try:
+            root.attributes(option, value)
+        except Exception:
+            pass
+    try:
+        root.tk.call("wm", "focusmodel", root._w, "passive")
+    except Exception:
+        pass
+
+
 class CaptionWindow:
     """The Tk window. Created lazily so headless hosts can import this."""
 
@@ -179,10 +201,7 @@ class CaptionWindow:
         self.text.pack(fill="both", expand=True)
         root.title("listn captions")
         root.geometry(f"{width}x{height}")
-        try:
-            root.attributes("-topmost", True)
-        except Exception:
-            pass  # a compositor that refuses topmost still shows the window
+        apply_window_hints(root)
         root.withdraw()
 
     @classmethod

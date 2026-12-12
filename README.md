@@ -116,8 +116,9 @@ speaker identity. Per-app capture is implemented on Linux (the tray's
 System output picker covers whole sinks and application streams);
 meeting detection exists and only ever *offers*: see
 [Linux meeting detection](docs/LINUX_MEETINGS.md) for the supported
-sources (PipeWire app identity, X11 titles), the Wayland limit, and the
-consent rules (`auto_record_meetings` is off by default). Launch
+sources (PipeWire app identity, X11 titles, and the opt-in browser
+microphone fallback for Wayland), the Wayland limit, and the consent rules
+(`auto_record_meetings` is off by default). Launch
 at login works on Linux through the web Settings toggle described below and
 natively on macOS; the tray menu itself still offers no launch-at-login
 control. Do not use the macOS
@@ -127,7 +128,10 @@ measured on an RTX 5070 through the CUDA 12 runtime libraries — see
 [Linux GPU](docs/GPU_LINUX.md). MLX-based notes are unavailable; with no
 local notes backend configured the existing extractive fallback is used (an
 opt-in local Ollama endpoint can supply notes — see
-[the notes decision](docs/55-linux-generative-notes-backend.md)). See
+[the notes decision](docs/55-linux-generative-notes-backend.md)). On a Linux
+laptop the battery saver reads `/sys/class/power_supply`; the tray pauses an
+active recording before logind suspend and resumes only that pause on wake
+(a pause you made yourself stays paused). See
 [operations](docs/OPERATIONS.md) for validation steps.
 
 ### Speaker labels and known voices (Linux)

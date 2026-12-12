@@ -124,6 +124,7 @@ function renderSettings() {
   $("#summarize-after").checked = s.summarize_after !== false;
   $("#offer-meetings").checked = s.offer_meetings !== false;
   $("#auto-record").checked = !!s.auto_record_meetings;
+  $("#browser-meeting-offers").checked = !!s.browser_meeting_offers;
   $("#launch-at-login").checked = !!s.launch_at_login;
   $("#vad-chunks").checked = s.vad_chunks !== false;
   $("#match-speakers").checked = s.match_speakers !== false;

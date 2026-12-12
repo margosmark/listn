@@ -177,7 +177,8 @@ def setup_guidance(devices: list[Device], output_name: str | None) -> list[dict]
             "detail": ("The Live page records one input, not separate microphone and system tracks. "
                        "Select a microphone or an exposed PipeWire monitor input and test its level; "
                        "availability depends on PortAudio and your audio configuration. "
-                       "Separate-track capture and a KDE tray are not implemented."),
+                       "For separate microphone/system tracks on Linux, use listn record or "
+                       "the Live tab's PipeWire targets; the KDE tray (listn tray) drives the same recorder."),
         }]
     notes: list[dict] = []
     inputs = [d for d in devices if d.inputs > 0]

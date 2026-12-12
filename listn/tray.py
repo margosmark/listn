@@ -540,11 +540,13 @@ class TrayController:
         self.captions = None                # CaptionSupervisor, once started
         self.on_chords_changed = None       # callable(chords) -> None
         self._settings_countdown = 0
+        self._paused_for_sleep = False      # only resume a pause we caused
         # L3a meeting prompts: a watcher (pure state) plus a hit source
         # (PipeWire + X11, see listn.meeting_sources). Both optional —
         # without them the tray is exactly the pre-meeting tray.
         self.meeting_watcher = meeting_watcher
         self.meeting_source = meeting_source
+        self.browser_mic_use = False        # opt-in, re-read from settings
         self.meeting_prompt = None
         self._targets_file = targets_file or (data_dir() / "tray-targets.json")
         self._load_targets()
@@ -637,11 +639,15 @@ class TrayController:
         source = self.meeting_source
         if source is None:
             from listn.meeting_sources import collect_hits
-            source = collect_hits
-        try:
-            hits = source()
-        except Exception:
-            hits = []
+            try:
+                hits = collect_hits(browser_mic_use=self.browser_mic_use)
+            except Exception:
+                hits = []
+        else:
+            try:
+                hits = source()
+            except Exception:
+                hits = []
         for event in watcher.poll(hits):
             if event.kind in ("offer", "end"):
                 self.meeting_prompt = event
@@ -679,6 +685,7 @@ class TrayController:
             return
         watcher.offer = bool(settings.get("offer_meetings", True))
         watcher.auto_record = bool(settings.get("auto_record_meetings", False))
+        self.browser_mic_use = bool(settings.get("browser_meeting_offers", False))
         if (not watcher.offer and self.meeting_prompt is not None
                 and self.meeting_prompt.kind == "offer"):
             # Offers were switched off while one was pending: it goes
@@ -858,6 +865,24 @@ class TrayController:
 
     def resume(self) -> None:
         self._simple(self.client.resume)
+
+    def on_sleep(self, sleeping: bool) -> None:
+        """logind ``PrepareForSleep``: pause now, resume only our pause.
+
+        A recording the user paused before sleep stays paused; a pause
+        refused by the server is not remembered as ours.
+        """
+        from listn.sleep_watch import sleep_action
+
+        recording = self.status.state in (RECORDING, STARTING)
+        action = sleep_action(sleeping=sleeping, recording=recording,
+                              paused_for_sleep=self._paused_for_sleep)
+        if action == "pause":
+            self.pause()
+            self._paused_for_sleep = self.status.state == PAUSED
+        elif action == "resume":
+            self.resume()
+            self._paused_for_sleep = False
 
     def stop(self) -> None:
         self._simple(self.client.stop)

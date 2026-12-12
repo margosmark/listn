@@ -88,6 +88,42 @@ def test_browser_meeting_needs_a_window_title_hint():
     assert detect(payload) == []
 
 
+def test_browser_microphone_use_is_an_opt_in_weak_offer():
+    payload = [node("Stream/Input/Audio", binary="firefox",
+                    app_name="Firefox")]
+    # Default stays title-only: no title source, no browser claim.
+    assert detect(payload) == []
+    hits = detect(payload, browser_mic_use=True)
+    assert [h.label for h in hits] == ["Browser meeting"]
+    assert hits[0].weak is True
+    # The prompt contract is unchanged: still no title text.
+    prompt = MeetingWatcher().poll(hits, now=0.0)[0]
+    assert set(prompt.to_dict()) == {"kind", "meeting_id", "label", "source", "title"}
+    assert prompt.title == "Browser meeting"
+
+
+def test_a_weak_browser_hit_never_auto_starts():
+    watcher = MeetingWatcher(auto_record=True)
+    events = watcher.poll([Hit(identity="firefox", label="Browser meeting",
+                               source="pipewire", app_name="Firefox",
+                               weak=True)], now=0.0)
+    assert [e.kind for e in events] == ["offer"]
+    assert watcher.tracked_id is None
+
+
+def test_collect_hits_reads_the_opt_in_flag_and_bypasses_the_cache(monkeypatch):
+    from listn import meeting_sources as ms
+
+    payload = [node("Stream/Input/Audio", binary="firefox",
+                    app_name="Firefox")]
+    monkeypatch.setattr(ms, "_last_collect", (0.0, [], False))
+    monkeypatch.setattr(ms, "read_pw_dump", lambda: payload)
+    monkeypatch.setattr(ms, "x11_window_titles", lambda: {})
+    assert ms.collect_hits(clock=lambda: 100.0) == []
+    hits = ms.collect_hits(clock=lambda: 100.1, browser_mic_use=True)
+    assert [h.label for h in hits] == ["Browser meeting"]
+
+
 def test_slack_huddle_needs_a_huddle_title():
     payload = [node("Stream/Input/Audio", app_id="com.slack.Slack",
                     binary="slack", app_name="Slack")]
