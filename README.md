@@ -127,7 +127,10 @@ measured on an RTX 5070 through the CUDA 12 runtime libraries — see
 [Linux GPU](docs/GPU_LINUX.md). MLX-based notes are unavailable; with no
 local notes backend configured the existing extractive fallback is used (an
 opt-in local Ollama endpoint can supply notes — see
-[the notes decision](docs/55-linux-generative-notes-backend.md)). See
+[the notes decision](docs/55-linux-generative-notes-backend.md)). On a Linux
+laptop the battery saver reads `/sys/class/power_supply`; the tray pauses an
+active recording before logind suspend and resumes only that pause on wake
+(a pause you made yourself stays paused). See
 [operations](docs/OPERATIONS.md) for validation steps.
 
 ### Speaker labels and known voices (Linux)

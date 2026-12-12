@@ -89,6 +89,25 @@ Wayland note: key capture *must* go through the portal — there is no
 XGrabKey fallback, by design; with no portal the feature reports
 `unavailable` rather than pretending.
 
+## Battery and suspend (Linux)
+
+- **Battery saver.** When no capture client supplies `on_battery` /
+  `battery_percent` (the Linux CLI, web UI and tray), the engine reads
+  `/sys/class/power_supply`. Below 40% on battery with the saver on, the
+  session uses `small` and skips notes; the saved setting is not changed.
+  macOS keeps sending its own values, which always win. A desktop with no
+  battery, an unreadable tree, or an unknown status is not an on-battery
+  claim. `tests/test_power.py` covers the sysfs shapes.
+- **Suspend/resume.** `listn tray` subscribes to logind's
+  `PrepareForSleep(bool)` on the **system** bus. Sleep pauses an active
+  recording; wake resumes only a pause the tray itself caused. A recording
+  the user paused before sleep stays paused, and a pause the server refused
+  is not remembered as ours. No system bus, no logind or no dbus-next
+  leaves the tray fully working and logs why. `tests/test_sleep_watch.py`
+  covers the signal matching, failure path and pause/resume decision.
+- Both are unit-tested with fake buses/sysfs. A real Plasma suspend cycle
+  and a real laptop battery are part of the manual test below.
+
 ## Tray and API contract (shared with L3a)
 
 - New route: `POST /api/live/bookmark` with `{note?, source?}` where
@@ -114,7 +133,9 @@ XGrabKey fallback, by design; with no portal the feature reports
 | Caption model/privacy rules, supervisor wiring, engine event stream | `tests/test_captions.py` |
 | Tk window show/update/hide/close + text destroyed with the window | `tests/test_captions.py` under `xvfb-run` (18/18) |
 | Tray D-Bus contract (StatusNotifierItem/dbusmenu) | `tests/test_tray_sni.py` (real session bus) |
-| **A running plasmashell panel accepting these menu ids, a real key press, compositing over a full-screen app** | **Not automated — manual test below** |
+| Battery sysfs parsing and engine selection | `tests/test_power.py` |
+| logind `PrepareForSleep` matching and pause/resume policy | `tests/test_sleep_watch.py` (fake bus) |
+| **A running plasmashell panel accepting these menu ids, a real key press, compositing over a full-screen app, a real suspend cycle** | **Not automated — manual test below** |
 
 ## Target Plasma manual test (the acceptance gate)
 
@@ -150,7 +171,12 @@ record both versions plus `xdg-desktop-portal` and `pipewire` versions):
 6. **Rebind.** Change a chord in settings while the tray runs → within a
    few seconds the status line reflects the new registration and the new
    key works.
-7. **macOS regression (separate machine).** The macOS menu bar shows its
+7. **Suspend/resume.** Start a recording, suspend the machine, wake it →
+   the session is paused while suspended and resumes on wake; the transcript
+   carries the `[paused]` gap. Pause manually first, then suspend/wake → it
+   stays paused. On a laptop, the battery saver switches to `small` below
+   40% only while the battery is discharging.
+8. **macOS regression (separate machine).** The macOS menu bar shows its
    own native captions window and Control-Option hotkeys exactly as
    before; the three new settings do nothing there.
 

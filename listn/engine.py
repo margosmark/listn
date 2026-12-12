@@ -712,17 +712,23 @@ class Engine:
     def live_active(self) -> bool:
         return self.live is not None and self.live.state not in ("done", "error")
 
-    def _tuned(self, settings: Settings, on_battery: bool, battery_percent: float | None) -> Settings:
+    def _tuned(self, settings: Settings, on_battery: bool | None,
+               battery_percent: float | None) -> Settings:
         from dataclasses import replace
 
-        from listn.power import model_for_power, require_free_space
+        from listn.power import model_for_power, read_battery, require_free_space
 
         require_free_space(self.library.root, settings.min_free_gb)
+        if on_battery is None:
+            # No client supplied the battery state (the Linux CLI, web UI and
+            # tray all take this path): read the host's sysfs. macOS sends
+            # its own values and keeps them.
+            on_battery, battery_percent = read_battery()
         model, allow_notes = model_for_power(settings, on_battery, battery_percent)
         return replace(settings, model=model, summarize_after=bool(settings.summarize_after) and allow_notes)
 
     def start_live(self, settings: Settings, title: str | None = None, attendees: list | None = None,
-                   on_battery: bool = False, battery_percent: float | None = None) -> LiveSession:
+                   on_battery: bool | None = None, battery_percent: float | None = None) -> LiveSession:
         with self._lock:
             if self.live_active():
                 raise RuntimeError("A recording is already running.")
@@ -734,7 +740,7 @@ class Engine:
             return session
 
     def start_ingest(self, settings: Settings, source: dict, title: str | None = None,
-                     attendees: list | None = None, on_battery: bool = False,
+                     attendees: list | None = None, on_battery: bool | None = None,
                      battery_percent: float | None = None) -> LiveSession:
         with self._lock:
             if self.live_active():
