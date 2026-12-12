@@ -2,6 +2,20 @@
 
 **Checked: 2026-10-30.** This note describes the documented upstream support and a reproducible investigation/benchmark procedure. It is not a claim that GPU acceleration works on the project laptop or that it is faster. No benchmark was run here.
 
+**Update 2026-12-11 — measured on the target desktop.** The 2026-10-30 status below is kept as history. On the Linux target (NVIDIA GeForce RTX 5070, compute capability 12.0 / `sm_120`, driver 620.85.02, system CUDA 13.5), faster-whisper did run CUDA and was faster than CPU. Same 25.8 s synthetic-speech WAV, faster-whisper 1.2.1, `language=en`, `beam_size=5`, VAD on, median of 3 warm runs:
+
+| Model | CPU `int8` | CUDA `float16` | Speedup |
+|---|---|---|---|
+| `tiny` | 0.42 s | 0.19 s | 2.2× |
+| `small` | 1.98 s | 0.32 s | 6.2× |
+| `large-v3-turbo` | not measured | 0.32 s | — |
+
+`listn transcribe <file> --model tiny --backend faster-whisper --compute-device cuda` reported `device: cuda` and wrote a transcript. This is file transcription, not a live two-track measurement.
+
+**Use CUDA 12, not the system CUDA 13 toolkit, for CTranslate2.** Official CTranslate2 wheels (including 4.9.2, the current release) are built for CUDA 12.x and dlopen `libcublas.so.12`. A system with only CUDA 13's `libcublas.so.13` cannot satisfy them even though `nvidia-smi` works — which is exactly the failure this machine showed. The CUDA 12 runtime comes from `nvidia-cublas-cu12` (measured: 12.9.3.13) with its `lib` directory on `LD_LIBRARY_PATH`; it coexists with the system CUDA 13 toolkit. CUDA 13 support is currently a source build upstream (OpenNMT/CTranslate2#1933), not the shipped wheel, so do not expect `--compute-device cuda` to use CUDA 13.
+
+**Blackwell.** CTranslate2 4.8.3 (the version pinned by this repository's lock) ran on the RTX 5070 through its `sm_86` PTX JIT: the first run paid about 8 s of JIT, later runs 0.20 s on `tiny`. CTranslate2 4.9.1 added native `sm_100`/`sm_120` kernels to the CUDA 12 release wheels (4.9.2 was measured here at 0.19 s with no JIT). Upgrading is an optimisation, not a requirement for this GPU.
+
 ## TL;DR
 
 - Upstream faster-whisper/CTranslate2 documents NVIDIA CUDA on Linux. Current faster-whisper guidance calls for CUDA 12 cuBLAS and cuDNN 9; older CTranslate2 compatibility workarounds are version-pinned below.[1]
@@ -114,6 +128,10 @@ export LD_LIBRARY_PATH="$(python -c 'import os, nvidia.cublas, nvidia.cudnn; pri
 
 Install/configure the NVIDIA kernel driver and CUDA runtime using the official NVIDIA instructions for the actual distribution; do not install an arbitrary toolkit bundle just because it is newer. Check `nvidia-smi`, and then query CTranslate2’s runtime-supported types. Current upstream compatibility note: CUDA 11/cuDNN 8 requires CTranslate2 3.24.0 workaround; CUDA 12/cuDNN 8 CTranslate2 4.4.0; latest guidance uses CUDA 12/cuDNN 9.[1] These downgrades can conflict with project constraints and are not recommended as a Listn change.
 
+On the 2026-12-11 target this worked with `nvidia-cublas-cu12==12.9.3.13` while the system toolkit stayed at CUDA 13.5: only the pip CUDA-12 `lib` directory was prepended to `LD_LIBRARY_PATH`. `nvidia-cudnn-cu12` and `nvidia-cuda-runtime-cu12` were not needed there because the system already provided `libcudnn.so.9` and the driver supplied `libcuda.so.1`. The capability probe still checks for both `libcublas.so.12` and `libcudnn.so.9` before reporting CUDA usable, so a machine with only cuBLAS will need cuDNN installed (or a reviewed probe change) even though CTranslate2 4.8+ makes cuDNN optional for Whisper.
+
+**Keep the runtime installed.** `uv run` and `uv sync` prune packages that are not in `uv.lock`, so a CUDA runtime installed with `uv pip install` disappears on the next `uv run` — and CUDA silently returns to CPU. Either run the environment's binary directly (`.venv/bin/listn ...`) with `LD_LIBRARY_PATH` set, use `uv run --no-sync`, or install the CUDA 12 runtime through your package manager. This repository still does not add GPU packages to its dependencies; the runtime is the operator's choice.
+
 ### AMD (ROCm/HIP)
 
 1. Identify exact GPU, OS, kernel and ROCm version. Verify all against the **current AMD** compatibility matrices first.[6][7]
@@ -159,7 +177,7 @@ segments = list(segments)  # transcription is lazy; consume all work
 
 ## Project status / follow-up
 
-The architecture document correctly labels Linux GPU acceleration and live transcription performance **unverified**. Keep that status until GPU identity, runtime support, successful end-to-end transcription and controlled measurements are recorded on the actual CachyOS target. No measured speedup is asserted in this note.
+The 2026-10-30 research status was **unverified**: no GPU identity, runtime support, successful end-to-end transcription or measurement had been recorded on the actual target. The 2026-12-11 update above records all four on the RTX 5070 for file transcription. Live two-track performance, long-meeting behaviour and the pyannote speaker model on CUDA remain unmeasured, so keep those labelled unverified. A benchmark result is specific to this machine, model, audio and settings; it is not a general speed claim.
 
 ## Sources
 

@@ -132,11 +132,22 @@ def readiness(token: str | None) -> dict:
 
 
 def pick_device():
+    """The best torch device this machine can run pyannote on.
+
+    Apple Silicon keeps the MPS path. Elsewhere a CUDA-capable torch build
+    (NVIDIA on Linux) is used before the CPU; a wheel without CUDA reports
+    ``is_available()`` false, so this never assumes a GPU. ``_to_device`` and
+    ``run`` still fall back to the CPU if moving or running the pipeline on
+    that device fails.
+    """
     import torch
 
     mps = getattr(torch.backends, "mps", None)
     if mps is not None and mps.is_available():
         return torch.device("mps")
+    cuda = getattr(torch, "cuda", None)
+    if cuda is not None and cuda.is_available():
+        return torch.device("cuda")
     return torch.device("cpu")
 
 
