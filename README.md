@@ -121,8 +121,13 @@ consent rules (`auto_record_meetings` is off by default). Launch
 at login works on Linux through the web Settings toggle described below and
 natively on macOS; the tray menu itself still offers no launch-at-login
 control. Do not use the macOS
-management script on Linux. GPU acceleration is unverified; MLX-based
-notes are unavailable and the existing extractive fallback is used. See
+management script on Linux. Whisper acceleration on Linux uses
+faster-whisper's CUDA or ROCm backends (`compute_device`), not MLX; it was
+measured on an RTX 5070 through the CUDA 12 runtime libraries — see
+[Linux GPU](docs/GPU_LINUX.md). MLX-based notes are unavailable; with no
+local notes backend configured the existing extractive fallback is used (an
+opt-in local Ollama endpoint can supply notes — see
+[the notes decision](docs/55-linux-generative-notes-backend.md)). See
 [operations](docs/OPERATIONS.md) for validation steps.
 
 ### Speaker labels and known voices (Linux)
@@ -130,9 +135,10 @@ notes are unavailable and the existing extractive fallback is used. See
 The diarization and known-voice code is shared Python, so Linux uses the same
 rules and the same tests as macOS:
 
-- **CPU, no GPU assumed.** The speaker model is placed on MPS only when Apple
-  Silicon is present; otherwise it runs on the CPU, and a failure on another
-  device retries on the CPU.
+- **MPS on Apple, CUDA on Linux when available, CPU otherwise.** The speaker
+  model is placed on MPS when Apple Silicon is present; elsewhere it uses a
+  CUDA-capable torch build (NVIDIA) before the CPU. A failure moving or
+  running the pipeline on that device retries on the CPU.
 - **Offline after the cache.** `uv sync --extra diarize` installs the
   dependency. The pyannote pipeline is a gated model, so nothing is downloaded
   until you add a Hugging Face token and label a session; Settings shows
@@ -156,8 +162,10 @@ rules and the same tests as macOS:
   only, no audio and no local paths.
 
 This is qualified by the automated suite with synthetic audio and stub models.
-Actual CPU inference with a cached pyannote model has **not** been run on this
-machine: the model is gated and has not been downloaded here.
+The device choice (MPS, then CUDA, then CPU) is covered by tests, including a
+CUDA-capable fake torch. Actual pyannote inference with a cached model has
+**not** been run on this machine: the model is gated and has not been
+downloaded here.
 
 ### Desktop integration (Linux): menu entry, login, and the Arch package
 

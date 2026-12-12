@@ -307,19 +307,29 @@ def test_readiness_describes_this_machine_and_separates_the_download(monkeypatch
         assert "Mac" not in state["message"], state["message"]
 
 
-def test_the_speaker_model_runs_on_the_cpu_unless_apple_silicon_is_there(monkeypatch):
+def test_the_speaker_model_prefers_mps_then_cuda_then_cpu(monkeypatch):
     import sys
     import types
 
-    cpu_only = types.SimpleNamespace(backends=types.SimpleNamespace(),
-                                     device=lambda name: types.SimpleNamespace(type=name))
-    monkeypatch.setitem(sys.modules, "torch", cpu_only)
+    def fake_torch(*, mps_available=False, cuda_available=False):
+        mps = (types.SimpleNamespace(type="mps", is_available=lambda: mps_available)
+               if mps_available else None)
+        cuda = types.SimpleNamespace(is_available=lambda: cuda_available)
+        return types.SimpleNamespace(
+            backends=types.SimpleNamespace(mps=mps),
+            cuda=cuda,
+            device=lambda name: types.SimpleNamespace(type=name))
+
+    monkeypatch.setitem(sys.modules, "torch", fake_torch())
     assert diarize.pick_device().type == "cpu"
 
-    mps = types.SimpleNamespace(type="mps", is_available=lambda: True)
-    monkeypatch.setitem(sys.modules, "torch",
-                        types.SimpleNamespace(backends=types.SimpleNamespace(mps=mps),
-                                              device=lambda name: types.SimpleNamespace(type=name)))
+    # Linux/NVIDIA: torch has CUDA, no MPS.
+    monkeypatch.setitem(sys.modules, "torch", fake_torch(cuda_available=True))
+    assert diarize.pick_device().type == "cuda"
+
+    # Apple Silicon keeps the unchanged MPS path even if a CUDA build is present.
+    monkeypatch.setitem(sys.modules, "torch", fake_torch(mps_available=True,
+                                                         cuda_available=True))
     assert diarize.pick_device().type == "mps"
 
 
