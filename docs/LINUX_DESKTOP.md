@@ -41,12 +41,19 @@ Privacy rules — each one is a test in `tests/test_captions.py`:
 - **Session-pinned.** Only events for the session captions were opened for
   are rendered; stale events from another recording are dropped.
 
+The window asks the compositor for `-topmost`, `-type utility` (no
+taskbar entry), 94% opacity and **passive focus**, so mapping it during a
+call does not move the keyboard away from the meeting. Tk runs through
+XWayland on Plasma Wayland; a true layer-shell surface would need a Qt
+helper and is not implemented. A compositor that refuses any hint still
+gets a usable window. The Tk window itself is tested under Xvfb; that
+covers show/update/hide/close and the hint calls, not compositing on a real
+desktop (over-full-screen behaviour, focus stealing, fractional scaling) —
+that is part of the manual test below.
+
 Without tkinter or a display the supervisor reports why in the tray menu
 ("Show captions — <reason>") and the toggle is disabled instead of
-silently doing nothing. The Tk window itself is tested under Xvfb; that
-covers show/update/hide/close and text lifecycle, not compositing on a
-real desktop (over-full-screen behaviour, focus stealing) — that is part of
-the manual test.
+silently doing nothing.
 
 ## Global shortcuts (start/stop, bookmark)
 
@@ -131,6 +138,7 @@ XGrabKey fallback, by design; with no portal the feature reports
 | Real D-Bus round trip: CreateSession/BindShortcuts/Activated against a fake portal on a private `dbus-daemon` | `tests/test_shortcut_portal.py` (8 tests) |
 | Bookmark route + provenance, settings 400-and-rollback | `tests/test_shortcuts.py` (`http_tray`) |
 | Caption model/privacy rules, supervisor wiring, engine event stream | `tests/test_captions.py` |
+| Caption window hints (`-topmost`, `-type utility`, passive focus) | `tests/test_captions.py` (fake root) |
 | Tk window show/update/hide/close + text destroyed with the window | `tests/test_captions.py` under `xvfb-run` (18/18) |
 | Tray D-Bus contract (StatusNotifierItem/dbusmenu) | `tests/test_tray_sni.py` (real session bus) |
 | Battery sysfs parsing and engine selection | `tests/test_power.py` |
