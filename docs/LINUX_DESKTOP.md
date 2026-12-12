@@ -77,8 +77,8 @@ the same mechanism on X11 and Wayland and needs no X server, no
   `active` (both granted), `partial` (names what is missing), `declined`
   (nothing granted — likely already in use by another app, or the
   confirmation was declined), `unavailable` (no portal/session bus, with
-  the reason: e.g. `xdg-desktop-portal` not running, or older than 1.28 /
-  without a desktop implementation). Tray start/stop/bookmark controls keep
+  the reason: e.g. `xdg-desktop-portal` not running, or older than 1.18 /
+  without a desktop backend such as `xdg-desktop-portal-kde`). Tray start/stop/bookmark controls keep
   working in every state.
 - **Rebinding.** The tray pulls `GET /api/settings` on a slow tick; when a
   chord changes it re-registers with the desktop and the status line

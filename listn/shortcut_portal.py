@@ -76,8 +76,9 @@ def _reason(name: str, text: str) -> str:
                 "global shortcuts cannot be registered.")
     if "UnknownMethod" in name or "UnknownInterface" in name or "UnknownObject" in name:
         return ("this desktop's xdg-desktop-portal does not provide the "
-                "GlobalShortcuts portal (it needs xdg-desktop-portal 1.28 or "
-                "newer with a desktop implementation, e.g. Plasma 6).")
+                "GlobalShortcuts portal (it needs xdg-desktop-portal 1.18 or "
+                "newer with a desktop backend, e.g. xdg-desktop-portal-kde "
+                "on Plasma 6).")
     if "NoReply" in name or "Timeout" in name or "timed out" in text.lower():
         return "the desktop did not answer the shortcut request in time."
     if "Disconnected" in name or "not connected" in text.lower():
