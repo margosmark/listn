@@ -56,6 +56,11 @@ _BROWSERS = {key.lower() for key in BROWSERS}
 _SLACK_IDS = {key.lower() for key in SLACK_IDS}
 
 
+def is_browser(bundle_id: str) -> bool:
+    """True when ``bundle_id`` is one of the browser identities listn knows."""
+    return (bundle_id or "").lower() in _BROWSERS
+
+
 def meeting_label(bundle_id: str, app_name: str = "", window_titles: list[str] | None = None) -> str | None:
     titles = " ".join(window_titles or []).lower()
     name = (app_name or "").lower()

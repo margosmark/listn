@@ -53,6 +53,7 @@ class SettingsIn(BaseModel):
     summarize_after: bool | None = None
     offer_meetings: bool | None = None
     auto_record_meetings: bool | None = None
+    browser_meeting_offers: bool | None = None
     launch_at_login: bool | None = None
     vocabulary: list[str] | None = None
     vad_chunks: bool | None = None

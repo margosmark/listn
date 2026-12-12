@@ -546,6 +546,7 @@ class TrayController:
         # without them the tray is exactly the pre-meeting tray.
         self.meeting_watcher = meeting_watcher
         self.meeting_source = meeting_source
+        self.browser_mic_use = False        # opt-in, re-read from settings
         self.meeting_prompt = None
         self._targets_file = targets_file or (data_dir() / "tray-targets.json")
         self._load_targets()
@@ -638,11 +639,15 @@ class TrayController:
         source = self.meeting_source
         if source is None:
             from listn.meeting_sources import collect_hits
-            source = collect_hits
-        try:
-            hits = source()
-        except Exception:
-            hits = []
+            try:
+                hits = collect_hits(browser_mic_use=self.browser_mic_use)
+            except Exception:
+                hits = []
+        else:
+            try:
+                hits = source()
+            except Exception:
+                hits = []
         for event in watcher.poll(hits):
             if event.kind in ("offer", "end"):
                 self.meeting_prompt = event
@@ -680,6 +685,7 @@ class TrayController:
             return
         watcher.offer = bool(settings.get("offer_meetings", True))
         watcher.auto_record = bool(settings.get("auto_record_meetings", False))
+        self.browser_mic_use = bool(settings.get("browser_meeting_offers", False))
         if (not watcher.offer and self.meeting_prompt is not None
                 and self.meeting_prompt.kind == "offer"):
             # Offers were switched off while one was pending: it goes
