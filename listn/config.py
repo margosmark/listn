@@ -148,6 +148,11 @@ class Settings:
     summarize_after: bool = True
     offer_meetings: bool = True
     auto_record_meetings: bool = False
+    # Wayland fallback: a browser that is capturing the microphone can be
+    # offered as "Browser meeting" even without a window title. Off by
+    # default (voice search also captures a microphone); a weak offer never
+    # auto-starts. See docs/LINUX_MEETINGS.md.
+    browser_meeting_offers: bool = False
     launch_at_login: bool = False
     vocabulary: list = field(default_factory=list)
     vad_chunks: bool = True
@@ -278,6 +283,7 @@ class Settings:
         self.summarize_after = bool(self.summarize_after)
         self.offer_meetings = bool(self.offer_meetings)
         self.auto_record_meetings = bool(self.auto_record_meetings)
+        self.browser_meeting_offers = bool(self.browser_meeting_offers)
         self.launch_at_login = bool(self.launch_at_login)
         from listn.vocab import clean_vocabulary
 

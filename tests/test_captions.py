@@ -26,7 +26,7 @@ import pytest
 
 from listn.captions import (CLOSE, HIDE, OPEN, SHOW, UPDATE,
                             CaptionModel, CaptionSupervisor,
-                            EventStreamClient)
+                            EventStreamClient, apply_window_hints)
 
 
 def wait_for(predicate, timeout=5.0, interval=0.02):
@@ -36,6 +36,47 @@ def wait_for(predicate, timeout=5.0, interval=0.02):
             return True
         time.sleep(interval)
     return predicate()
+
+
+# ---------------------------------------------------------------------------
+# Window hints (KDE/XWayland)
+# ---------------------------------------------------------------------------
+
+class FakeTk:
+    def __init__(self):
+        self.calls = []
+
+    def call(self, *args):
+        self.calls.append(args)
+
+
+class FakeRoot:
+    _w = "."
+
+    def __init__(self, refuse=False):
+        self.attrs = []
+        self.tk = FakeTk()
+        self.refuse = refuse
+
+    def attributes(self, option, value):
+        if self.refuse:
+            raise RuntimeError("compositor refused")
+        self.attrs.append((option, value))
+
+
+def test_caption_window_hints_keep_it_above_without_focus():
+    root = FakeRoot()
+    apply_window_hints(root)
+    assert ("-topmost", True) in root.attrs
+    assert ("-type", "utility") in root.attrs
+    assert ("-alpha", 0.94) in root.attrs
+    assert ("wm", "focusmodel", ".", "passive") in root.tk.calls
+
+
+def test_refused_window_hints_do_not_break_the_window():
+    # A compositor may reject -type/-topmost/-alpha; the window must still
+    # be usable, so every hint is best-effort.
+    apply_window_hints(FakeRoot(refuse=True))
 
 
 # ---------------------------------------------------------------------------

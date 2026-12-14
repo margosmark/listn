@@ -70,6 +70,13 @@ def test_settings_validation_and_secret_hidden(client):
     assert r["hf_token"] is True and r["language"] == "de"
 
 
+def test_browser_meeting_offers_defaults_off_and_round_trips(client):
+    assert client.get("/api/settings").json()["browser_meeting_offers"] is False
+    r = client.put("/api/settings", json={"browser_meeting_offers": True}).json()
+    assert r["browser_meeting_offers"] is True
+    assert client.get("/api/settings").json()["browser_meeting_offers"] is True
+
+
 def test_device_test_endpoint(client):
     r = client.post("/api/devices/test", json={"device": "BlackHole", "seconds": 0.5})
     assert r.status_code == 200 and r.json()["verdict"] == "ok"

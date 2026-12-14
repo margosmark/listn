@@ -43,12 +43,21 @@ Linux sources feeding them:
 |---|---|---|---|
 | PipeWire app identity (`pw-dump`) | X11 **and** Wayland | A `Stream/Input/Audio` node — the app is *using the microphone*, the same "audio active" signal the macOS process tap gives. Identity from `application.id` / `application.process.binary` / `application.name`. | Playback-only streams (`Stream/Output/Audio`) are not evidence: an app merely playing audio is not in a call. |
 | X11 window titles (`xprop`, argv only) | X11 / XWayland | `_NET_WM_NAME` + `WM_CLASS` per client, for the browser/huddle title rule. | Native Wayland windows are not exposed to clients. On Wayland, browsers and Slack huddles are **not detected** — listn reports no hit rather than guessing. `xprop` missing ⇒ source absent. |
+| Browser microphone use (`browser_meeting_offers`, off by default) | X11 **and** Wayland | A browser `Stream/Input/Audio` node. Offered as **Browser meeting**; no title is read. | Weak evidence: only ever an **offer**, never an auto-start (voice search also opens the microphone). The setting is the opt-in. |
 
 Not used, by design: KWin scripting / private D-Bus window APIs,
 foreign-toplevel Wayland protocols, accessibility APIs, or any per-app
 permission scrape. Detection needs no permission the recorder does not
 already have, and degrades to "no meeting seen" when a source is
 unavailable — never to a guess.
+
+**Wayland browser fallback.** Web browsers on native Wayland expose no
+window title, so the title rule cannot fire. `browser_meeting_offers`
+(off by default) lets a browser that is *capturing the microphone* produce a
+weak **Browser meeting** offer instead. It reads no title, logs no stream
+name, and is deliberately excluded from auto-record: a weak hit can only
+ever offer, and a click is still required. Leave it off if voice search or
+other microphone use would be noise.
 
 **Privacy:** window titles and stream names are classification inputs
 only. They are never logged, never persisted, and never appear in prompt

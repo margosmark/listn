@@ -1,10 +1,12 @@
 """Battery and disk policy for a long recording.
 
-The menu bar reports whether the Mac is on battery and the charge percent.
-Below 40% on battery, with the saver on, the session uses the ``small``
-Whisper model and skips the notes model until the machine is plugged in.
-The saved settings are not changed. Recording refuses to start when free
-space on the data volume is under ``min_free_gb``.
+The macOS menu bar reports whether the Mac is on battery and the charge
+percent. On Linux, where no capture client supplies those values, the
+engine reads ``/sys/class/power_supply`` (:func:`read_battery`). Below 40%
+on battery, with the saver on, the session uses the ``small`` Whisper model
+and skips the notes model until the machine is plugged in. The saved
+settings are not changed. Recording refuses to start when free space on the
+data volume is under ``min_free_gb``.
 """
 
 from __future__ import annotations
@@ -16,10 +18,57 @@ from listn.config import Settings
 
 LOW_BATTERY_PERCENT = 40.0
 BATTERY_MODEL = "small"
+POWER_SUPPLY_ROOT = Path("/sys/class/power_supply")
 
 
 class DiskSpaceError(RuntimeError):
     pass
+
+
+def read_battery(root: Path | None = None) -> tuple[bool, float | None]:
+    """``(on_battery, percent)`` from Linux sysfs, or ``(False, None)``.
+
+    The macOS client reports these values with its own API and passes them
+    unchanged; Linux has no such client, so the engine asks sysfs before
+    choosing the battery-saver model. No battery (a desktop), an unreadable
+    tree or an unknown status is *not* an on-battery claim: the saved model
+    stays in effect. ``root`` is injectable for tests.
+    """
+    base = Path(root) if root is not None else POWER_SUPPLY_ROOT
+    try:
+        entries = list(base.iterdir())
+    except OSError:
+        return False, None
+    discharging = False
+    charging = False
+    capacities: list[float] = []
+    for entry in entries:
+        try:
+            if (entry / "type").read_text(encoding="utf-8").strip().lower() != "battery":
+                continue
+        except OSError:
+            continue
+        try:
+            status = (entry / "status").read_text(encoding="utf-8").strip().lower()
+        except OSError:
+            status = ""
+        try:
+            capacity = float((entry / "capacity").read_text(encoding="utf-8").strip())
+        except (OSError, ValueError):
+            capacity = None
+        if capacity is not None:
+            capacities.append(max(0.0, min(100.0, capacity)))
+        if status == "discharging":
+            discharging = True
+        elif status in ("charging", "full"):
+            charging = True
+    percent = sum(capacities) / len(capacities) if capacities else None
+    if discharging:
+        return True, percent
+    # AC, full, or a battery that reports an unknown state: never force the
+    # saver from a missing/ambiguous status. A known percentage is still
+    # useful to the caller.
+    return False, percent
 
 
 def free_gb(path: Path) -> float:

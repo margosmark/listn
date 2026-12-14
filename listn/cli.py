@@ -171,6 +171,7 @@ async def _run_desktop(controller, tray, port: int) -> None:
     from listn.captions import CaptionSupervisor
     from listn.shortcuts import (DEFAULT_BOOKMARK, DEFAULT_START_STOP,
                                  HotkeyActions, ShortcutManager)
+    from listn.sleep_watch import SleepWatcher
 
     controller.refresh()  # settings first: chords and captions come from it
     settings = controller.settings or {}
@@ -199,11 +200,14 @@ async def _run_desktop(controller, tray, port: int) -> None:
             lambda: asyncio.ensure_future(apply()))
 
     controller.on_chords_changed = rebind
+    sleep = SleepWatcher(controller.on_sleep)
     try:
         await shortcuts.start()
         controller.shortcut_status = shortcuts.status
+        await sleep.start()
         await tray.run()
     finally:
+        await sleep.close()
         await shortcuts.close()
         captions.stop()
 

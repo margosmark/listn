@@ -94,6 +94,15 @@ def test_guidance_ready(monkeypatch):
     assert [n["level"] for n in notes] == ["ok"]
 
 
+def test_linux_guidance_points_at_the_shipped_two_track_paths(monkeypatch):
+    monkeypatch.setattr("sys.platform", "linux")
+    notes = devmod.setup_guidance(build(), "Speakers")
+    assert len(notes) == 1
+    detail = notes[0]["detail"]
+    assert "listn record" in detail and "listn tray" in detail
+    assert "not implemented" not in detail
+
+
 def test_list_inputs_from_fake_sounddevice():
     sd = FakeSD(MAC_DEVICES, default=(0, 3))
     inputs = devmod.list_inputs(sd)

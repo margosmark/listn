@@ -41,12 +41,19 @@ Privacy rules — each one is a test in `tests/test_captions.py`:
 - **Session-pinned.** Only events for the session captions were opened for
   are rendered; stale events from another recording are dropped.
 
+The window asks the compositor for `-topmost`, `-type utility` (no
+taskbar entry), 94% opacity and **passive focus**, so mapping it during a
+call does not move the keyboard away from the meeting. Tk runs through
+XWayland on Plasma Wayland; a true layer-shell surface would need a Qt
+helper and is not implemented. A compositor that refuses any hint still
+gets a usable window. The Tk window itself is tested under Xvfb; that
+covers show/update/hide/close and the hint calls, not compositing on a real
+desktop (over-full-screen behaviour, focus stealing, fractional scaling) —
+that is part of the manual test below.
+
 Without tkinter or a display the supervisor reports why in the tray menu
 ("Show captions — <reason>") and the toggle is disabled instead of
-silently doing nothing. The Tk window itself is tested under Xvfb; that
-covers show/update/hide/close and text lifecycle, not compositing on a
-real desktop (over-full-screen behaviour, focus stealing) — that is part of
-the manual test.
+silently doing nothing.
 
 ## Global shortcuts (start/stop, bookmark)
 
@@ -77,8 +84,8 @@ the same mechanism on X11 and Wayland and needs no X server, no
   `active` (both granted), `partial` (names what is missing), `declined`
   (nothing granted — likely already in use by another app, or the
   confirmation was declined), `unavailable` (no portal/session bus, with
-  the reason: e.g. `xdg-desktop-portal` not running, or older than 1.28 /
-  without a desktop implementation). Tray start/stop/bookmark controls keep
+  the reason: e.g. `xdg-desktop-portal` not running, or older than 1.18 /
+  without a desktop backend such as `xdg-desktop-portal-kde`). Tray start/stop/bookmark controls keep
   working in every state.
 - **Rebinding.** The tray pulls `GET /api/settings` on a slow tick; when a
   chord changes it re-registers with the desktop and the status line
@@ -88,6 +95,25 @@ the same mechanism on X11 and Wayland and needs no X server, no
 Wayland note: key capture *must* go through the portal — there is no
 XGrabKey fallback, by design; with no portal the feature reports
 `unavailable` rather than pretending.
+
+## Battery and suspend (Linux)
+
+- **Battery saver.** When no capture client supplies `on_battery` /
+  `battery_percent` (the Linux CLI, web UI and tray), the engine reads
+  `/sys/class/power_supply`. Below 40% on battery with the saver on, the
+  session uses `small` and skips notes; the saved setting is not changed.
+  macOS keeps sending its own values, which always win. A desktop with no
+  battery, an unreadable tree, or an unknown status is not an on-battery
+  claim. `tests/test_power.py` covers the sysfs shapes.
+- **Suspend/resume.** `listn tray` subscribes to logind's
+  `PrepareForSleep(bool)` on the **system** bus. Sleep pauses an active
+  recording; wake resumes only a pause the tray itself caused. A recording
+  the user paused before sleep stays paused, and a pause the server refused
+  is not remembered as ours. No system bus, no logind or no dbus-next
+  leaves the tray fully working and logs why. `tests/test_sleep_watch.py`
+  covers the signal matching, failure path and pause/resume decision.
+- Both are unit-tested with fake buses/sysfs. A real Plasma suspend cycle
+  and a real laptop battery are part of the manual test below.
 
 ## Tray and API contract (shared with L3a)
 
@@ -112,9 +138,12 @@ XGrabKey fallback, by design; with no portal the feature reports
 | Real D-Bus round trip: CreateSession/BindShortcuts/Activated against a fake portal on a private `dbus-daemon` | `tests/test_shortcut_portal.py` (8 tests) |
 | Bookmark route + provenance, settings 400-and-rollback | `tests/test_shortcuts.py` (`http_tray`) |
 | Caption model/privacy rules, supervisor wiring, engine event stream | `tests/test_captions.py` |
+| Caption window hints (`-topmost`, `-type utility`, passive focus) | `tests/test_captions.py` (fake root) |
 | Tk window show/update/hide/close + text destroyed with the window | `tests/test_captions.py` under `xvfb-run` (18/18) |
 | Tray D-Bus contract (StatusNotifierItem/dbusmenu) | `tests/test_tray_sni.py` (real session bus) |
-| **A running plasmashell panel accepting these menu ids, a real key press, compositing over a full-screen app** | **Not automated — manual test below** |
+| Battery sysfs parsing and engine selection | `tests/test_power.py` |
+| logind `PrepareForSleep` matching and pause/resume policy | `tests/test_sleep_watch.py` (fake bus) |
+| **A running plasmashell panel accepting these menu ids, a real key press, compositing over a full-screen app, a real suspend cycle** | **Not automated — manual test below** |
 
 ## Target Plasma manual test (the acceptance gate)
 
@@ -150,7 +179,12 @@ record both versions plus `xdg-desktop-portal` and `pipewire` versions):
 6. **Rebind.** Change a chord in settings while the tray runs → within a
    few seconds the status line reflects the new registration and the new
    key works.
-7. **macOS regression (separate machine).** The macOS menu bar shows its
+7. **Suspend/resume.** Start a recording, suspend the machine, wake it →
+   the session is paused while suspended and resumes on wake; the transcript
+   carries the `[paused]` gap. Pause manually first, then suspend/wake → it
+   stays paused. On a laptop, the battery saver switches to `small` below
+   40% only while the battery is discharging.
+8. **macOS regression (separate machine).** The macOS menu bar shows its
    own native captions window and Control-Option hotkeys exactly as
    before; the three new settings do nothing there.
 

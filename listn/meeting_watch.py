@@ -119,7 +119,10 @@ class MeetingWatcher:
         return events
 
     def _offer_or_start(self, hit, occ: _Occurrence) -> MeetingPrompt:
-        if self.auto_record:
+        # A weak hit (browser microphone use without a title hint on
+        # Wayland) is only ever an offer: auto-record must not start from
+        # a signal that cannot tell a meeting from voice search.
+        if self.auto_record and not getattr(hit, "weak", False):
             occ.state = "consumed"
             self._tracked = hit.meeting_id
             return self._prompt("auto_start", hit)

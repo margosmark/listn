@@ -22,7 +22,7 @@ from dbus_next.service import ServiceInterface, method
 
 from listn.shortcut_portal import (DEST, IFACE, PATH, REQUEST_IFACE,
                                    SESSION_IFACE, PortalBackend,
-                                   PortalUnavailable)
+                                   PortalUnavailable, _reason)
 from listn.shortcuts import (ACTIVE, DECLINED, DEFAULT_BOOKMARK,
                              DEFAULT_START_STOP, PARTIAL, HotkeyActions,
                              ShortcutManager)
@@ -228,6 +228,14 @@ def test_closing_the_backend_closes_the_portal_session(session_bus):
 # ---------------------------------------------------------------------------
 # No portal at all: the reason, not a false success
 # ---------------------------------------------------------------------------
+
+def test_unavailable_portal_reason_names_a_real_requirement():
+    # Plasma 6 / xdg-desktop-portal 1.22 provides GlobalShortcuts v2; the
+    # actionable floor is the interface (1.18+), not a made-up 1.28.
+    reason = _reason("UnknownMethod", "")
+    assert "1.18" in reason and "1.28" not in reason
+    assert "xdg-desktop-portal-kde" in reason
+
 
 def test_no_portal_is_an_unavailable_backend_with_a_reason(session_bus):
     async def scenario():

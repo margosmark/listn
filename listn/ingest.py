@@ -423,7 +423,11 @@ class IngestServer:
         title = body.get("title") or None
         if isinstance(title, str):
             title = title.strip()[:200] or None
-        on_battery = bool(body.get("on_battery"))
+        # Absent means "the client does not know": the engine reads the host
+        # state instead of treating a missing key as AC power. macOS always
+        # sends both keys explicitly, so its behaviour is unchanged.
+        raw_battery = body.get("on_battery")
+        on_battery = None if raw_battery is None else bool(raw_battery)
         percent = body.get("battery_percent")
         try:
             percent = None if percent is None else float(percent)

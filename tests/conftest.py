@@ -146,6 +146,19 @@ def fake_factory():
 
 
 @pytest.fixture(autouse=True)
+def no_host_battery(monkeypatch):
+    """Tests never change model choice because the host is on a battery.
+
+    Linux now reads ``/sys/class/power_supply`` when no client supplies the
+    state. Pinning it to AC keeps the suite deterministic on a laptop; a
+    test that wants the battery path patches this seam itself.
+    """
+    import listn.power
+
+    monkeypatch.setattr(listn.power, "read_battery", lambda: (False, None))
+
+
+@pytest.fixture(autouse=True)
 def no_local_llm(monkeypatch):
     """Never load a real MLX model in tests; tests pass a fake ``complete``.
 
