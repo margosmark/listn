@@ -71,7 +71,7 @@ fastapi==0.156.0
     # via listn
 faster-whisper==1.2.1
     # via listn
-filelock==4.2.4
+filelock==4.3.0
     # via
     #   huggingface-hub
     #   pyannote-pipeline
