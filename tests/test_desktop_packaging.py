@@ -104,17 +104,23 @@ def test_install_time_choice_not_a_tray_toggle():
     """The autostart file is an install-time choice: the tray has no
     launch-at-login control (that macOS control stays hidden)."""
     # The guard bans a launch-at-login CONTROL, so it matches the WORD
-    # "login" (and compounds like "login-item" / "launch-at-login"), not the
-    # member "login" of the systemd service name "logind" — the honest source
-    # of the sleep hook (``logind PrepareForSleep``). Self-checked right here
-    # so a later refactor cannot silently turn the guard into a no-op.
-    login_control = re.compile(r"\blogin\b")
+    # "login" anywhere inside a longer token ("login-item", "launch-at-login",
+    # separator-less compounds like "LoginItems" / "toggle_login"), but NOT
+    # the member "login" of the systemd service name "logind" — the honest
+    # source of the sleep hook (``logind PrepareForSleep``). Hence
+    # ``login(?!d)``: exempt exactly "logind", nothing else, so word-boundary
+    # evasions (``_`` / camelCase joined, e.g. ``toggle_login()`` or
+    # ``LoginItems``) cannot slip through. Self-checked right here so a later
+    # refactor cannot silently turn the guard into a no-op.
+    login_control = re.compile(r"login(?!d)")
 
     def mentions_login_control(text: str) -> bool:
         return login_control.search(text.lower()) is not None
 
     for control in ("login", "Login", "launch at login", "login-item",
-                    "launch-at-login", "Start at Login"):
+                    "launch-at-login", "Start at Login",
+                    "LoginItems", "loginitem", "toggle_login",
+                    "_enable_login_hook", "autologin"):
         assert mentions_login_control(control), control
     assert not mentions_login_control("logind PrepareForSleep")
     assert not mentions_login_control("logind")
