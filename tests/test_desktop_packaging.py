@@ -103,6 +103,22 @@ def test_autostart_entry_is_the_tray():
 def test_install_time_choice_not_a_tray_toggle():
     """The autostart file is an install-time choice: the tray has no
     launch-at-login control (that macOS control stays hidden)."""
+    # The guard bans a launch-at-login CONTROL, so it matches the WORD
+    # "login" (and compounds like "login-item" / "launch-at-login"), not the
+    # member "login" of the systemd service name "logind" — the honest source
+    # of the sleep hook (``logind PrepareForSleep``). Self-checked right here
+    # so a later refactor cannot silently turn the guard into a no-op.
+    login_control = re.compile(r"\blogin\b")
+
+    def mentions_login_control(text: str) -> bool:
+        return login_control.search(text.lower()) is not None
+
+    for control in ("login", "Login", "launch at login", "login-item",
+                    "launch-at-login", "Start at Login"):
+        assert mentions_login_control(control), control
+    assert not mentions_login_control("logind PrepareForSleep")
+    assert not mentions_login_control("logind")
+
     tray_text = (ROOT / "listn" / "tray.py").read_text(encoding="utf-8")
     first_quote = tray_text.index('"""')
     last_quote = tray_text.index('"""', first_quote + 3)
@@ -110,14 +126,14 @@ def test_install_time_choice_not_a_tray_toggle():
     # Anything about login/autostart outside the honest "does not exist"
     # module docstring would be a control creeping into the tray.
     assert "autostart" not in code
-    assert "login" not in code
+    assert not mentions_login_control(code)
     assert "launch-at-login" in docstring.lower()  # documented as absent
 
     labels = [item.label for item in
               build_menu(TrayStatus(), [], [], [], None, None)]
     for label in labels:
         low = label.lower()
-        assert "login" not in low and "autostart" not in low
+        assert not mentions_login_control(low) and "autostart" not in low
         assert "start at" not in low and "startup" not in low
 
 
