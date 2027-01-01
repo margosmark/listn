@@ -108,11 +108,14 @@ def test_install_time_choice_not_a_tray_toggle():
     # separator-less compounds like "LoginItems" / "toggle_login"), but NOT
     # the member "login" of the systemd service name "logind" — the honest
     # source of the sleep hook (``logind PrepareForSleep``). Hence
-    # ``login(?!d)``: exempt exactly "logind", nothing else, so word-boundary
-    # evasions (``_`` / camelCase joined, e.g. ``toggle_login()`` or
-    # ``LoginItems``) cannot slip through. Self-checked right here so a later
-    # refactor cannot silently turn the guard into a no-op.
-    login_control = re.compile(r"login(?!d)")
+    # ``login(?!d\b)``: exempt the WORD "logind" only, not any token merely
+    # starting with "logind" (``logindaemon`` / ``loginDisabled`` stay
+    # caught), so word-boundary evasions (``_`` / camelCase joined, e.g.
+    # ``toggle_login()`` or ``LoginItems``) cannot slip through and a future
+    # ``logind…`` control token cannot hide behind the exemption.
+    # Self-checked right here so a later refactor cannot silently turn the
+    # guard into a no-op.
+    login_control = re.compile(r"login(?!d\b)")
 
     def mentions_login_control(text: str) -> bool:
         return login_control.search(text.lower()) is not None
@@ -120,7 +123,8 @@ def test_install_time_choice_not_a_tray_toggle():
     for control in ("login", "Login", "launch at login", "login-item",
                     "launch-at-login", "Start at Login",
                     "LoginItems", "loginitem", "toggle_login",
-                    "_enable_login_hook", "autologin"):
+                    "_enable_login_hook", "autologin",
+                    "logindaemon", "logindX", "loginDisabled", "loginds"):
         assert mentions_login_control(control), control
     assert not mentions_login_control("logind PrepareForSleep")
     assert not mentions_login_control("logind")
